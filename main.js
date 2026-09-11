@@ -1,5 +1,6 @@
 const STORAGE_KEY='tabbycatSongsV1';
 const V1_KEY='localSongbookV1';
+const MOM_COVER_PACK_KEY='tabbycatMomCoverPackV1';
 const WATCH_SCAN_KEY='songbookWatchLastScanV2';
 const DB_NAME='TabbycatHandlesV1';
 const makeId=()=>{try{if(globalThis.crypto?.randomUUID)return crypto.randomUUID()}catch(e){} return 'song-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10)};
@@ -12,7 +13,45 @@ const CHORD_RE=/^[A-G](?:#|b)?(?:(?:maj|min|m|dim|aug|sus|add|no)?\d*(?:[#b+\-]?
 const NON_CHORD_OK_RE=/^(?:x\d+|\(x\d+\)|N\.?C\.?|[-–—|:]+)$/i;
 const defaultSongs=[{id:makeId(),title:'Morning Test',artist:'',key:'C',capo:'0',tags:['demo'],source:'',body:'[Verse 1]\nC              G\nPlain text stays plain text\nAm             F\nChords live above the words\n\n[Chorus]\nC       G       F\nStage mode, scroll, and play'}];
 
-let songs=loadSongs(); let currentId=songs[0]?.id||null; let transpose=0; let scrollTimer=null; let songSize=21; let pendingImport=null; let watchHandle=null; let watchTimer=null; let importQueue=[]; let toastTimer=null;
+function momCoverSongs(){
+  const source='Tabbycat Mom Covers pack';
+  const tags=['mom-cover','practice'];
+  return [
+    {
+      id:makeId(),title:'Ripple',artist:'Grateful Dead',key:'G',capo:'0',tags:[...tags],source,format:'plain',
+      body:'[Intro]\nG C G D\n\n[Verse]\nG C G C\nG D C G\n\n[Refrain]\nAm D C G\nA7 D\n\n[Verse]\nG C G C\nG D C G\n\n[Outro]\nG C G D G\n\n(Keep it loose and warm. Start with one easy down-strum per beat, then add a light boom-chuck feel.)'
+    },
+    {
+      id:makeId(),title:'Beautiful Day',artist:'U2',key:'A',capo:'0',tags:[...tags],source,format:'plain',
+      body:'[Intro]\nA Bm D G D A\n\n[Verse]\nA Bm D G D A\n\n[Chorus]\nA Bm D G D A\n\n[Bridge]\nF#m G D A\nF#m G D A\n\n[Interlude]\nEm D A\n\n[Chorus]\nA Bm D G D A\n\n(Play the verse lightly and let the chorus open up. If the vocal sits too high, use Tabbycat transpose.)'
+    },
+    {
+      id:makeId(),title:'Stand',artist:'R.E.M.',key:'E',capo:'0',tags:[...tags],source,format:'plain',
+      body:'[Intro]\nE A B A\n\n[Verse]\nE A E A\nE B A B\n\n[Chorus]\nE A B A\nE A B\n\n[Bridge]\nF# B C# B\n\n[Outro]\nG# C# D# C#\n\n(Keep the rhythm bright and clipped. The late key changes are optional while learning.)'
+    },
+    {
+      id:makeId(),title:'Your Love Oh Lord',artist:'Third Day',key:'G',capo:'0',tags:[...tags],source,format:'plain',
+      body:'[Intro]\nG C D/F# Em7\n\n[Verse]\nG C D/F# Em7\nG C D/F# Em7\n\n[Chorus]\nD C G\nD C G\nD C Am7 D\n\n[Verse]\nG C D/F# Em7\n\n[Chorus]\nD C G\nD C G\nD C Am7 D\n\n(Works well with a gentle steady strum or a simple thumb-led picking pattern.)'
+    },
+    {
+      id:makeId(),title:"I've Always Loved You",artist:'Third Day',key:'E',capo:'4',tags:[...tags],source,format:'plain',
+      body:'[Intro]\nC G F C\n\n[Verse]\nC G F C\nC G F\n\n[Chorus]\nC G Am7 F\nC G F\n\n[Bridge]\nAm7 G F\nAm7 G F\n\n[Chorus]\nC G Am7 F\nC G F C\n\n(Capo 4, play C-shape chords. Keep this one soft and direct.)'
+    }
+  ];
+}
+function installMomCoverPack(existing){
+  try{
+    if(localStorage.getItem(MOM_COVER_PACK_KEY)==='1')return existing;
+    const norm=s=>String(s||'').trim().toLowerCase();
+    const additions=momCoverSongs().filter(candidate=>!existing.some(song=>norm(song.title)===norm(candidate.title)&&norm(song.artist)===norm(candidate.artist)));
+    const next=[...additions,...existing];
+    localStorage.setItem(STORAGE_KEY,JSON.stringify(next));
+    localStorage.setItem(MOM_COVER_PACK_KEY,'1');
+    return next;
+  }catch(e){return existing;}
+}
+
+let songs=installMomCoverPack(loadSongs()); let currentId=songs[0]?.id||null; let transpose=0; let scrollTimer=null; let songSize=21; let pendingImport=null; let watchHandle=null; let watchTimer=null; let importQueue=[]; let toastTimer=null;
 const songList=$('#songList'), search=$('#search'), titleInput=$('#titleInput'), artistInput=$('#artistInput'), keyInput=$('#keyInput'), capoInput=$('#capoInput'), tagsInput=$('#tagsInput'), bodyInput=$('#bodyInput'), viewTitle=$('#viewTitle'), viewMeta=$('#viewMeta'), sheet=$('#sheet'), sourceLine=$('#sourceLine');
 
 function loadSongs(){
