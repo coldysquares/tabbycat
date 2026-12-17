@@ -5,9 +5,6 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
 <meta name="description" content="Tabbycat — Tabs + Chords Songbook. A local-first guitar songbook for plain-text tabs, chords, lyrics, transposition, stage mode, and auto-scroll." />
 <title>Tabbycat — Tabs + Chords Songbook</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Anton&family=IBM+Plex+Mono:ital,wght@0,400;0,600;0,700;1,400&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css" />
 <link rel="stylesheet" href="web-polish.css" />
 </head>
@@ -26,36 +23,36 @@
         </div>
         <small>Tabs + Chords Songbook</small>
       </div>
-      <button class="btn primary new-song" id="newSongBtn">+ SONG</button>
+      <button class="btn primary new-song" id="newSongBtn">+ Song</button>
     </div>
 
     <div class="module search-module">
-      <div class="module-label">FIND</div>
+      <div class="module-label">Find</div>
       <input class="search" id="search" placeholder="song / artist / tag" />
     </div>
 
     <div class="inbox module">
-      <div class="module-label">BRING SONGS IN</div>
+      <div class="module-label">Bring songs in</div>
       <div class="toolbar import-toolbar">
-        <label class="btn primary import-btn" for="txtInput">IMPORT TXT</label>
+        <label class="btn primary import-btn" for="txtInput">Import TXT</label>
         <input class="file-input" id="txtInput" type="file" accept=".txt,text/plain" />
-        <button class="btn" id="watchBtn">WATCH FOLDER</button>
+        <button class="btn" id="watchBtn">Watch folder</button>
       </div>
       <small>Drop a .txt anywhere, or watch Downloads for new <code>lyrics_tmp*.txt</code> files.</small>
-      <div class="watch-state" id="watchState">FOLDER WATCH: OFF</div>
+      <div class="watch-state" id="watchState">Folder watch off.</div>
     </div>
 
     <div class="library-head">
-      <div class="module-label">YOUR SONGBOOK</div>
+      <div class="module-label">Your songbook</div>
       <div class="library-pips" aria-hidden="true"><i></i><i></i><i></i></div>
     </div>
     <div id="songList" class="song-list"></div>
 
     <div class="backup module">
-      <div class="module-label">BACKUP</div>
+      <div class="module-label">Backup</div>
       <div class="toolbar backup-toolbar">
-        <button class="btn ghost" id="exportBtn">EXPORT JSON</button>
-        <label class="btn ghost" for="jsonInput">IMPORT JSON</label>
+        <button class="btn ghost" id="exportBtn">Export JSON</button>
+        <label class="btn ghost" for="jsonInput">Import JSON</label>
         <input class="file-input" id="jsonInput" type="file" accept="application/json,.json" />
       </div>
     </div>
@@ -64,17 +61,17 @@
   <main class="main">
     <div class="topbar">
       <div class="topbar-left control-cluster">
-        <span class="cluster-label">VIEW</span>
-        <button class="btn stage-btn" id="stageBtn">STAGE</button>
+        <span class="cluster-label">View</span>
+        <button class="btn stage-btn" id="stageBtn">Stage</button>
         <button class="btn nonstage square" id="smallerBtn" aria-label="Smaller text">A−</button>
         <button class="btn nonstage square" id="largerBtn" aria-label="Larger text">A+</button>
       </div>
       <div class="topbar-right control-cluster">
-        <span class="cluster-label">TRANSPOSE</span>
+        <span class="cluster-label">Transpose</span>
         <button class="btn square" id="transposeDown">−1</button>
         <span class="pill" id="transposeLabel">0</span>
         <button class="btn square" id="transposeUp">+1</button>
-        <button class="btn reset-btn" id="resetTranspose">RESET</button>
+        <button class="btn reset-btn" id="resetTranspose">Reset</button>
       </div>
     </div>
 
@@ -83,7 +80,7 @@
         <div class="sheet-stripe" aria-hidden="true"><span></span><span></span><span></span></div>
         <div class="song-head">
           <div>
-            <div class="eyebrow">NOW PLAYING</div>
+            <div class="eyebrow">Now playing</div>
             <h2 class="song-title" id="viewTitle"></h2>
             <div class="song-meta" id="viewMeta"></div>
           </div>
@@ -97,8 +94,8 @@
       <section class="editor" id="editor">
         <div class="editor-head">
           <div>
-            <div class="module-label">EDIT SOURCE</div>
-            <strong>RAW SONG</strong>
+            <div class="module-label">Edit</div>
+            <strong>Song text</strong>
           </div>
           <div class="pixel-face" aria-hidden="true">=^..^=</div>
         </div>
@@ -115,25 +112,25 @@
           <div class="hint">Type it like a guitarist. Chord lines stay above lyrics, sections use [Verse] / [Chorus], and tab spacing is preserved.</div>
         </div>
         <div class="source-line" id="sourceLine"></div>
-        <div class="toolbar editor-actions"><button class="btn primary" id="saveBtn">SAVE</button><button class="btn danger" id="deleteBtn">DELETE</button></div>
+        <div class="toolbar editor-actions"><button class="btn primary" id="saveBtn">Save</button><button class="btn danger" id="deleteBtn">Delete</button></div>
       </section>
     </div>
   </main>
 </div>
 
 <div class="scrollbar">
-  <span class="scroll-label">AUTO</span>
-  <button id="scrollToggle">▶ SCROLL</button>
+  <span class="scroll-label">Auto</span>
+  <button id="scrollToggle">▶ Scroll</button>
   <input id="speedRange" type="range" min="1" max="14" value="4" />
   <span class="speed" id="speedLabel">4 px/s</span>
-  <button id="scrollTopBtn">↟ TOP</button>
+  <button id="scrollTopBtn">↟ Top</button>
 </div>
-<div class="drop-overlay"><div><span>DROP IT.</span><small>TXT → TABBYCAT</small></div></div>
+<div class="drop-overlay"><div><span>Drop a .txt</span><small>It goes straight into your songbook.</small></div></div>
 <div class="modal-backdrop hidden" id="importModal">
   <div class="modal">
     <div class="modal-topline"></div>
-    <div class="module-label">NEW ARRIVAL</div>
-    <h2>IMPORT SONG</h2>
+    <div class="module-label">New song</div>
+    <h2>Import song</h2>
     <p id="importFileLabel"></p>
     <div class="grid">
       <div class="field"><label>Title</label><input id="importTitle" /></div>
@@ -141,7 +138,7 @@
       <div class="field"><label>Detected key</label><input id="importKey" /></div>
       <div class="field"><label>Capo</label><input id="importCapo" placeholder="0" /></div>
     </div>
-    <div class="modal-actions"><button class="btn" id="cancelImport">CANCEL</button><button class="btn primary" id="confirmImport">ADD TO TABBYCAT</button></div>
+    <div class="modal-actions"><button class="btn" id="cancelImport">Cancel</button><button class="btn primary" id="confirmImport">Add to songbook</button></div>
   </div>
 </div>
 <div class="toast" id="toast"></div>

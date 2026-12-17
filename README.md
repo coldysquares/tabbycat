@@ -52,3 +52,12 @@ See `DEVELOPMENT.md` for the repeatable development/release process and `ACCEPTA
 ## Desktop v0.2 migration rule
 
 The first desktop packaging pass deliberately preserves the existing song store and JSON backup/import contract. Moving canonical song persistence to explicit Tauri app-data storage is a later migration and must include backup, verification and rollback protection rather than silently replacing existing data.
+
+## Live site
+
+tabbycat-one.vercel.app serves the files in this repository's root directly: `index.html`, `styles.css`, `web-polish.css`, `pack-bridge.js`, `main.js`, `watch.js` and `web-polish.js`. The earlier loader, which pulled one pinned commit from jsDelivr, is retired, so there is one version of Tabbycat: this branch.
+
+## Sharing songs by link
+
+A link ending in `#tbpack=` followed by base64url JSON (`{"id": "...", "songs": [...]}`) adds those songs to whoever opens it. Re-sending a pack with the same id replaces only the songs from that pack.
+
