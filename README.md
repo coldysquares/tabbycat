@@ -55,9 +55,12 @@ The first desktop packaging pass deliberately preserves the existing song store 
 
 ## Live site
 
-tabbycat-one.vercel.app serves the files in this repository's root directly: `index.html`, `styles.css`, `web-polish.css`, `pack-bridge.js`, `main.js`, `watch.js` and `web-polish.js`. The earlier loader, which pulled one pinned commit from jsDelivr, is retired, so there is one version of Tabbycat: this branch.
+tabbycat-one.vercel.app serves the files in this repository's root directly: `index.html`, `styles.css`, `web-polish.css`, `pack-bridge.js`, `main.js`, `watch.js`, `web-polish.js` and `link-import.js`. The earlier loader, which pulled one pinned commit from jsDelivr, is retired, so there is one version of Tabbycat: this branch.
 
 ## Sharing songs by link
 
 A link ending in `#tbpack=` followed by base64url JSON (`{"id": "...", "songs": [...]}`) adds those songs to whoever opens it. Re-sending a pack with the same id replaces only the songs from that pack.
 
+## Importing one chart by link
+
+`https://tabbycat-one.vercel.app/#import=<URL-encoded chart text>` saves a plain-text chart and opens it. The SHAZAM2CHORDS iOS Shortcut uses this. The same title and artist updates the existing song; if that song was edited by hand, Tabbycat asks first. Text without a `Title:` line or any chords goes to the import dialog instead of being saved.

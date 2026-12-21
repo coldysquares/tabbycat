@@ -9,7 +9,7 @@ const NOTE_ORDER=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
 const FLAT_TO_SHARP={'Db':'C#','Eb':'D#','Gb':'F#','Ab':'G#','Bb':'A#'};
 const SECTION_RE=/^\s*\[(Intro|Verse|Chorus|Bridge|Pre[- ]?Chorus|Outro|Solo|Instrumental|Interlude|Break|Refrain)([^\]]*)\](.*)$/i;
 const TAB_RE=/^\s*(?:[eEBGDA]\|)|\|[-0-9hHpPbBrRsSxX\\/().~^]+\|?/;
-const CHORD_RE=/^[A-G](?:#|b)?(?:(?:maj|min|m|dim|aug|sus|add|no)?\d*(?:[#b+\-]?\d+)*)?(?:\([^)]*\))?(?:\/[A-G](?:#|b)?)?$/i;
+const CHORD_RE=/^[A-G](?:#|b)?(?:(?:maj|min|m|dim|aug|sus|add|no|\+|°|ø)?\d*(?:[#b+\-]\d+)*){0,2}(?:\([^)]*\))?(?:\/[A-G](?:#|b)?)?$/i;
 const NON_CHORD_OK_RE=/^(?:x\d+|\(x\d+\)|N\.?C\.?|[-–—|:]+)$/i;
 // ==PARSER-START== pure functions, no DOM access (tested in Node)
 const KNOWN_EXT_RE=/\.(?:txt|text|cho|crd|chopro|chordpro|pro|md)$/i;
