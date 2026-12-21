@@ -295,8 +295,10 @@ function renderList(){
     const b=document.createElement('button');b.className='song-item'+(s.id===currentId?' active':'');b.innerHTML=`<strong>${esc(s.title||'Untitled')}</strong><span>${esc([s.artist,s.key&&'Key '+s.key].filter(Boolean).join(' · '))}</span>`;b.onclick=()=>{currentId=s.id;transpose=0;loadCurrent();};songList.appendChild(b);
   });
 }
-function renderViewer(){const s=current();if(!s)return;viewTitle.textContent=s.title||'Untitled';const meta=[];if(s.artist)meta.push(s.artist);if(s.key)meta.push(`Key ${transposeChord(s.key,transpose)}`);if(s.capo&&s.capo!=='0')meta.push(`Capo ${s.capo}`);if(s.tags?.length)meta.push(s.tags.join(' · '));viewMeta.textContent=meta.join('  •  ');renderBody(s.body||'');sourceLine.textContent=s.source?'Imported from '+s.source:'';}
-function loadCurrent(){const s=current();if(!s){viewTitle.textContent='No song';viewMeta.textContent='';sheet.innerHTML='<div style="color:var(--muted)">Import or create a song.</div>';[titleInput,artistInput,keyInput,capoInput,tagsInput,bodyInput].forEach(el=>{el.value='';});sourceLine.textContent='';renderList();return;}titleInput.value=s.title||'';artistInput.value=s.artist||'';keyInput.value=s.key||'';capoInput.value=s.capo||'';tagsInput.value=(s.tags||[]).join(', ');bodyInput.value=s.body||'';renderViewer();renderList();updateTransposeLabel();}
+/* chart written by AI, not edited or confirmed yet (linkBody is the text as it arrived, see link-import.js) */
+function isUncheckedGuess(s){return s.linkBody!==undefined&&s.linkBody===s.body&&!s.linkChecked;}
+function renderViewer(){const s=current();if(!s)return;viewTitle.textContent=s.title||'Untitled';const meta=[];if(s.artist)meta.push(s.artist);if(s.key)meta.push(`Key ${transposeChord(s.key,transpose)}`);if(s.capo&&s.capo!=='0')meta.push(`Capo ${s.capo}`);if(s.tags?.length)meta.push(s.tags.join(' · '));viewMeta.textContent=meta.join('  •  ');renderBody(s.body||'');$('#guessNote').classList.toggle('hidden',!isUncheckedGuess(s));sourceLine.textContent=s.source?'Imported from '+s.source:'';}
+function loadCurrent(){const s=current();if(!s){viewTitle.textContent='No song';viewMeta.textContent='';$('#guessNote').classList.add('hidden');sheet.innerHTML='<div style="color:var(--muted)">Import or create a song.</div>';[titleInput,artistInput,keyInput,capoInput,tagsInput,bodyInput].forEach(el=>{el.value='';});sourceLine.textContent='';renderList();return;}titleInput.value=s.title||'';artistInput.value=s.artist||'';keyInput.value=s.key||'';capoInput.value=s.capo||'';tagsInput.value=(s.tags||[]).join(', ');bodyInput.value=s.body||'';renderViewer();renderList();updateTransposeLabel();}
 function saveCurrent(){const s=current();if(!s)return;s.title=titleInput.value.trim()||'Untitled';s.artist=artistInput.value.trim();s.key=keyInput.value.trim();s.capo=capoInput.value.trim();s.tags=tagsInput.value.split(',').map(x=>x.trim()).filter(Boolean);s.body=bodyInput.value;persist();renderViewer();renderList();}
 function updateTransposeLabel(){$('#transposeLabel').textContent=`Transpose ${transpose>0?'+':''}${transpose}`;}
 
@@ -326,6 +328,7 @@ function confirmImport(){
 }
 
 $('#newSongBtn').onclick=()=>{const s={id:makeId(),title:'Untitled',artist:'',key:'',capo:'0',tags:[],source:'',format:'plain',body:'[Verse 1]\nC                 G\nStart typing here…'};songs.unshift(s);currentId=s.id;transpose=0;persist();loadCurrent();titleInput.focus();titleInput.select();};
+$('#guessOk').onclick=()=>{const s=current();if(!s)return;s.linkChecked=true;persist();renderViewer();};
 $('#saveBtn').onclick=()=>{saveCurrent();toast('Saved.');};
 $('#deleteBtn').onclick=()=>{const s=current();if(!s)return;if(!confirm(`Delete “${s.title}”?`))return;songs=songs.filter(x=>x.id!==s.id);currentId=songs[0]?.id||null;persist();loadCurrent();};
 search.oninput=renderList;

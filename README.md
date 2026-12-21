@@ -55,7 +55,7 @@ The first desktop packaging pass deliberately preserves the existing song store 
 
 ## Live site
 
-tabbycat-one.vercel.app serves the files in this repository's root directly: `index.html`, `styles.css`, `web-polish.css`, `pack-bridge.js`, `main.js`, `watch.js`, `web-polish.js` and `link-import.js`. The earlier loader, which pulled one pinned commit from jsDelivr, is retired, so there is one version of Tabbycat: this branch. `vercel.json` keeps it that way: `npm run build` is only for the desktop app, and running it for the website drops every script.
+tabbycat-one.vercel.app serves the files in this repository's root directly: `index.html`, `styles.css`, `web-polish.css`, `pack-bridge.js`, `main.js`, `watch.js`, `web-polish.js`, `link-import.js` and `hear.js`. The earlier loader, which pulled one pinned commit from jsDelivr, is retired, so there is one version of Tabbycat: this branch. `vercel.json` keeps it that way: `npm run build` is only for the desktop app, and running it for the website drops every script.
 
 ## Sharing songs by link
 
@@ -63,4 +63,8 @@ A link ending in `#tbpack=` followed by base64url JSON (`{"id": "...", "songs": 
 
 ## Importing one chart by link
 
-`https://tabbycat-one.vercel.app/#import=<URL-encoded chart text>` saves a plain-text chart and opens it. The S2C iOS Shortcut uses this. The same title and artist updates the existing song; if that song was edited by hand, Tabbycat asks first. Text without a `Title:` line or any chords goes to the import dialog instead of being saved.
+`https://tabbycat-one.vercel.app/#import=<URL-encoded chart text>` saves a plain-text chart and opens it. The Tabbycat iOS Shortcut uses this. The same title and artist updates the existing song; if that song was edited by hand, Tabbycat asks first. Text without a `Title:` line or any chords goes to the import dialog instead of being saved.
+
+## Hear a song (iPhone and iPad)
+
+`hear.js` adds a Hear button that starts an iOS Shortcut named exactly `Tabbycat`. The Shortcut recognizes the song playing, has AI write a chart, and opens the import link above. To offer it to everyone, put the Shortcut's iCloud share link in `SHORTCUT_LINK`. Until then the button only appears on devices where the Shortcut has already delivered a song. Charts that arrive this way are labelled as AI guesses until they are edited or marked "Sounds right".

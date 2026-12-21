@@ -55,3 +55,40 @@
 @media(min-width:761px){.scrollbar{bottom:calc(12px + env(safe-area-inset-bottom))}}
 /* iOS zooms the page when a field under 16px gets focus. Lines scroll sideways so chords stay over their words. */
 @media(pointer:coarse){.field textarea{font-size:16px;white-space:pre;overflow-x:auto}}
+
+/* Hear a song */
+.mobile-nav.has-hear{grid-template-columns:repeat(4,1fr)}
+.mobile-nav .hear-nav{color:var(--accent)}
+.mobile-nav .hear-nav::before{content:"";display:inline-block;width:8px;height:8px;margin-right:7px;background:var(--accent)}
+.hear-side{width:100%;margin-bottom:8px}
+.hear-side ~ .import-toolbar .btn.primary{background:var(--panel-2);color:var(--text);border-color:var(--grid)}
+body.hear-open{overflow:hidden}
+.hear-sheet{position:fixed;inset:0;z-index:120;background:var(--void);overflow-y:auto;overscroll-behavior:contain;display:flex;padding:calc(20px + env(safe-area-inset-top)) calc(22px + env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) calc(22px + env(safe-area-inset-left))}
+.hear-box{width:min(440px,100%);margin:auto;display:flex;flex-direction:column}
+.hear-cat{display:flex;align-items:center;justify-content:center;gap:8px;height:150px;color:var(--accent)}
+.hear-cat svg{width:112px;height:112px;margin:0 10px;shape-rendering:crispEdges}
+.hear-cat svg .eyes,.hear-cat svg .mouth{fill:var(--void)}
+.hear-cat i{width:8px;height:16px;background:var(--grid)}
+.hear-cat i:nth-of-type(2),.hear-cat i:nth-of-type(5){height:32px}
+.hear-cat i:nth-of-type(3),.hear-cat i:nth-of-type(4){height:48px}
+.hear-sheet.live .hear-cat i{background:var(--accent);animation:hear-bar 1s steps(4,end) infinite alternate}
+.hear-sheet.live .hear-cat i:nth-of-type(2n){animation-delay:-.45s;animation-duration:.8s}
+.hear-sheet.live .hear-cat i:nth-of-type(3n){animation-delay:-.7s;animation-duration:1.2s}
+.hear-sheet.live .eyes{animation:hear-blink 3.2s steps(1,end) infinite}
+@keyframes hear-bar{from{transform:scaleY(.35)}to{transform:scaleY(1.5)}}
+@keyframes hear-blink{0%,92%{opacity:1}93%,100%{opacity:0}}
+.hear-box h2{margin:18px 0 10px;font-size:36px;font-weight:800;letter-spacing:-.03em;line-height:1.05;outline:none}
+.hear-box p{margin:0 0 18px;color:var(--muted);font-size:16px;line-height:1.5}
+.hear-steps{list-style:none;margin:0 0 20px;padding:0;border-top:1px solid var(--grid)}
+.hear-step{display:flex;gap:14px;padding:13px 0;border-bottom:1px solid var(--grid)}
+.hear-step .n{flex:0 0 24px;font-family:var(--mono);font-size:13px;line-height:1.5;color:var(--muted)}
+.hear-step.done .n{color:var(--accent);font-weight:700}
+.hear-step strong{display:block;font-size:15px}
+.hear-step div span{display:block;margin-top:3px;color:var(--muted);font-size:14px;line-height:1.45}
+.hear-why{margin:0 0 20px;padding-left:20px;font-size:15px;line-height:1.6}
+.hear-actions{display:flex;flex-direction:column;gap:8px}
+.hear-actions .btn{min-height:50px;font-size:16px}
+.guess{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;margin-top:10px;font-size:13px;line-height:1.4;color:var(--muted)}
+.guess button{appearance:none;border:1px solid var(--grid);border-radius:9px;background:var(--panel-2);color:var(--text);padding:7px 11px;font-size:13px;font-weight:650}
+.stage .guess{display:none}
+@media(prefers-reduced-motion:reduce){.hear-sheet.live .hear-cat i,.hear-sheet.live .eyes{animation:none}}
