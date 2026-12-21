@@ -11,6 +11,142 @@ const SECTION_RE=/^\s*\[(Intro|Verse|Chorus|Bridge|Pre[- ]?Chorus|Outro|Solo|Ins
 const TAB_RE=/^\s*(?:[eEBGDA]\|)|\|[-0-9hHpPbBrRsSxX\\/().~^]+\|?/;
 const CHORD_RE=/^[A-G](?:#|b)?(?:(?:maj|min|m|dim|aug|sus|add|no)?\d*(?:[#b+\-]?\d+)*)?(?:\([^)]*\))?(?:\/[A-G](?:#|b)?)?$/i;
 const NON_CHORD_OK_RE=/^(?:x\d+|\(x\d+\)|N\.?C\.?|[-–—|:]+)$/i;
+// ==PARSER-START== pure functions, no DOM access (tested in Node)
+const KNOWN_EXT_RE=/\.(?:txt|text|cho|crd|chopro|chordpro|pro|md)$/i;
+const HEADER_RE=/^\s*(title|artist|key|capo|tuning)\s*:\s*(.*?)\s*$/i;
+const BARE_TAG_RE=/^\s*\[([^\]\n]+)\]\s*$/;
+const NC_RE=/^N\.?C\.?$/i;
+const NOTE_RE=/^\s*\([^)]{3,}\)\s*$/;
+const expandTabs=s=>String(s).replace(/\t/g,'    ');
+function tokenizeNonspace(line){return line.match(/\S+/g)||[];}
+function isChordToken(tok){const x=String(tok).replace(/[,.]$/,'');return /^[A-G]/.test(x)&&CHORD_RE.test(x);}
+function isChordInner(s){const t=String(s).trim();return isChordToken(t)||NC_RE.test(t);}
+function isChordLine(line){
+  if(!line.trim()||SECTION_RE.test(line)||TAB_RE.test(line))return false;
+  const toks=tokenizeNonspace(line); if(!toks.length)return false;
+  let chords=0, bad=0;
+  toks.forEach(t=>{if(isChordToken(t))chords++;else if(!NON_CHORD_OK_RE.test(t))bad++;});
+  return chords>=1 && bad===0;
+}
+
+/* Imported filename -> clean title. "chords.In My Own Way.txt" -> "In My Own Way".
+   Only known text extensions are stripped, so "chords.Home" keeps "Home". */
+function cleanImportName(name){
+  let s=String(name||'').replace(/^.*[\\/]/,'').trim(),prev;
+  do{prev=s;s=s.replace(KNOWN_EXT_RE,'').trim().replace(/^chords\.\s*/i,'').trim();}while(s!==prev);
+  return s;
+}
+function metadataFromFilename(name){
+  const base=cleanImportName(name); if(/^lyrics_tmp(?:[\s_\-()0-9.]*)?$/i.test(base))return {title:'',artist:''};
+  const parts=base.split(/\s+-\s+/); if(parts.length===2)return {artist:parts[0].trim(),title:parts[1].trim()}; return {title:base,artist:''};
+}
+
+/* Leading Title/Artist/Key/Capo/Tuning lines. Title/Artist/Key/Capo move into fields;
+   a Tuning line stays in the body (shown as a note) so nothing is lost. */
+function splitHeaders(lines){
+  const meta={}, kept=[]; let i=0;
+  for(;i<lines.length;i++){
+    const ln=lines[i];
+    if(!ln.trim())continue;
+    const m=ln.match(HEADER_RE); if(!m)break;
+    const k=m[1].toLowerCase();
+    if(k==='tuning'){kept.push('Tuning: '+m[2]);if(!meta.tuning)meta.tuning=m[2];continue;}
+    if(m[2]&&!(k in meta))meta[k]=m[2];
+  }
+  return {meta,rest:kept.length?[...kept,'',...lines.slice(i)]:lines.slice(i)};
+}
+
+/* Inline ChordPro: "[D]word" -> segments {c:chord,l:lyric up to next chord}. Brackets that are not
+   chords stay in the lyric text and are counted in stray. */
+function inlineSegments(line){
+  const segs=[]; let cur={c:'',l:''}, last=0, found=0, stray=0, m; const re=/\[([^\]\n]*)\]/g;
+  while((m=re.exec(line))){
+    if(isChordInner(m[1])){cur.l+=line.slice(last,m.index);segs.push(cur);cur={c:m[1].trim(),l:''};last=re.lastIndex;found++;}
+    else stray++;
+  }
+  cur.l+=line.slice(last); segs.push(cur);
+  if(segs.length&&!segs[0].c&&!segs[0].l)segs.shift();
+  return {segs,found,stray};
+}
+/* Stacked: chord line over lyric line -> same segments, cut at each chord's column. */
+function pairSegments(chordLine,lyricLine){
+  const cl=expandTabs(chordLine), ly=expandTabs(lyricLine).replace(/\s+$/,'');
+  const marks=[]; const re=/\S+/g; let m; while((m=re.exec(cl)))marks.push({c:m[0],i:m.index});
+  const segs=[]; if(marks[0].i>0)segs.push({c:'',l:ly.slice(0,marks[0].i)});
+  marks.forEach((mk,k)=>segs.push({c:mk.c,l:ly.slice(mk.i,k+1<marks.length?marks[k+1].i:ly.length)}));
+  return segs;
+}
+function isLyricCandidate(line){
+  if(line===undefined||!line.trim())return false;
+  if(SECTION_RE.test(line)||TAB_RE.test(line)||isChordLine(line))return false;
+  const bare=line.match(BARE_TAG_RE); if(bare&&!isChordInner(bare[1]))return false;
+  return inlineSegments(line).found===0;
+}
+function pairBlock(segs,src){
+  if(!segs.some(s=>s.l.trim()))return {type:'chords',text:segs.map(s=>s.c).filter(Boolean).join('  ')};
+  return {type:'pair',segs,src};
+}
+
+/* body text -> blocks. Never drops a line. */
+function parseSong(body){
+  const lines=String(body||'').replace(/^\uFEFF/,'').split(/\r?\n/);
+  const blocks=[], stats={stacked:0,inline:0,chordOnly:0,stray:0}; let head=true;
+  for(let i=0;i<lines.length;i++){
+    const raw=lines[i];
+    if(head){
+      if(HEADER_RE.test(raw)){blocks.push({type:'note',text:raw.trim()});continue;}
+      if(!raw.trim()){blocks.push({type:'blank'});continue;}
+      head=false;
+    }
+    if(!raw.trim()){blocks.push({type:'blank'});continue;}
+    const sec=raw.match(SECTION_RE);
+    if(sec){blocks.push({type:'section',text:'['+sec[1]+sec[2]+']'+(sec[3]||'')});continue;}
+    const bare=raw.match(BARE_TAG_RE);
+    if(bare&&!isChordInner(bare[1])){blocks.push({type:'section',text:'['+bare[1].trim()+']'});continue;}
+    if(TAB_RE.test(raw)){blocks.push({type:'tab',text:raw});continue;}
+    if(isChordLine(raw)){
+      if(isLyricCandidate(lines[i+1])){blocks.push(pairBlock(pairSegments(raw,lines[i+1]),'stacked'));stats.stacked++;stats.stray+=inlineSegments(lines[i+1]).stray;i++;}
+      else{blocks.push({type:'chords',text:raw});stats.chordOnly++;}
+      continue;
+    }
+    const inl=inlineSegments(raw); stats.stray+=inl.stray;
+    if(inl.found){const b=pairBlock(inl.segs,'inline');blocks.push(b);if(b.type==='pair')stats.inline++;else stats.chordOnly++;continue;}
+    blocks.push({type:NOTE_RE.test(raw)?'note':'lyric',text:raw});
+  }
+  return {blocks,stats};
+}
+function firstChord(body){
+  for(const b of parseSong(body).blocks){
+    let t='';
+    if(b.type==='chords')t=tokenizeNonspace(b.text).find(isChordToken)||'';
+    else if(b.type==='pair')t=(b.segs.find(s=>s.c&&isChordToken(s.c))||{}).c||'';
+    if(t)return t.match(/^[A-G][#b]?/)?.[0]||'';
+  }
+  return '';
+}
+
+/* Whole imported file -> fields + body + short messages for the import dialog. */
+function parseImport(raw,fileName){
+  const text=String(raw||'').replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n');
+  const {meta,rest}=splitHeaders(text.split('\n'));
+  const body=rest.map(l=>l.replace(/\s+$/,'')).join('\n').replace(/^\n+|\n+$/g,'');
+  const fn=metadataFromFilename(fileName||'');
+  const {stats}=parseSong(body);
+  const capoNum=meta.capo==null?'':((String(meta.capo).match(/\d+/)||[''])[0]);
+  const read=['Title','Artist','Key','Capo'].filter(k=>meta[k.toLowerCase()]);
+  const warnings=[];
+  if(!meta.title)warnings.push('No Title: header, used the filename.');
+  if(!meta.artist)warnings.push(fn.artist?'No Artist: header, used the filename.':'No Artist: header, artist left blank.');
+  if(stats.stacked&&stats.inline)warnings.push(`Mixed formatting: ${stats.stacked} stacked and ${stats.inline} [bracket] lines. Both are shown.`);
+  if(!stats.stacked&&!stats.inline&&!stats.chordOnly)warnings.push('No chords detected. Imported as plain text.');
+  if(stats.stray)warnings.push(`${stats.stray} [bracket] tag${stats.stray>1?'s':''} are not chords. Left as text.`);
+  return {
+    body, title:meta.title||fn.title||'', artist:meta.artist||fn.artist||'',
+    key:meta.key||firstChord(body), capo:capoNum||'0',
+    info:read.length?'Read from file: '+read.join(', ')+'.':'', warnings, stats
+  };
+}
+// ==PARSER-END==
 const defaultSongs=[{id:makeId(),title:'Morning Test',artist:'',key:'C',capo:'0',tags:['demo'],source:'',body:'[Verse 1]\nC              G\nPlain text stays plain text\nAm             F\nChords live above the words\n\n[Chorus]\nC       G       F\nStage mode, scroll, and play'}];
 
 function momCoverSongs(){
@@ -51,7 +187,18 @@ function installMomCoverPack(existing){
   }catch(e){return existing;}
 }
 
-let songs=installMomCoverPack(loadSongs()); let currentId=songs[0]?.id||null; let transpose=0; let scrollTimer=null; let songSize=21; let pendingImport=null; let watchHandle=null; let watchTimer=null; let importQueue=[]; let toastTimer=null;
+const TITLE_BACKUP_KEY='tabbycatSongsPreTitleCleanV1';
+function cleanStoredTitles(list){
+  try{
+    const dirty=list.filter(s=>/^\s*chords\./i.test(s.title||''));
+    if(!dirty.length)return list;
+    if(!localStorage.getItem(TITLE_BACKUP_KEY))localStorage.setItem(TITLE_BACKUP_KEY,JSON.stringify(list));
+    dirty.forEach(s=>{const t=cleanImportName(s.title);if(t)s.title=t;});
+    localStorage.setItem(STORAGE_KEY,JSON.stringify(list));
+  }catch(e){}
+  return list;
+}
+let songs=cleanStoredTitles(installMomCoverPack(loadSongs())); let currentId=songs[0]?.id||null; let transpose=0; let scrollTimer=null; let songSize=21; let pendingImport=null; let watchHandle=null; let watchTimer=null; let importQueue=[]; let toastTimer=null;
 const songList=$('#songList'), search=$('#search'), titleInput=$('#titleInput'), artistInput=$('#artistInput'), keyInput=$('#keyInput'), capoInput=$('#capoInput'), tagsInput=$('#tagsInput'), bodyInput=$('#bodyInput'), viewTitle=$('#viewTitle'), viewMeta=$('#viewMeta'), sheet=$('#sheet'), sourceLine=$('#sourceLine');
 
 function loadSongs(){
@@ -87,31 +234,37 @@ function transposeChord(chord,steps){
     return NOTE_ORDER[(i+steps+120)%12]+m[3];
   }).join('/');
 }
-function tokenizeNonspace(line){return line.match(/\S+/g)||[];}
-function isChordToken(tok){return CHORD_RE.test(tok.replace(/[,.]$/,''));}
-function isChordLine(line){
-  if(!line.trim()||SECTION_RE.test(line)||TAB_RE.test(line))return false;
-  const toks=tokenizeNonspace(line); if(!toks.length)return false;
-  let chords=0, bad=0;
-  toks.forEach(t=>{if(isChordToken(t))chords++;else if(!NON_CHORD_OK_RE.test(t))bad++;});
-  return chords>=1 && bad===0;
-}
 function transposeChordLine(line){return line.replace(/\S+/g,t=>isChordToken(t)?transposeChord(t,transpose):t);}
-function firstChord(body){for(const line of (body||'').split(/\r?\n/)){if(isChordLine(line)){const t=tokenizeNonspace(line).find(isChordToken);if(t)return t.match(/^[A-G][#b]?/i)?.[0]||'';}}return '';}
-function renderBody(body){
-  sheet.innerHTML='';
-  for(const raw of (body||'').split(/\r?\n/)){
-    const d=document.createElement('div'); d.className='sheet-line';
-    const sec=raw.match(SECTION_RE);
-    if(sec){d.classList.add('section');d.textContent='['+sec[1]+sec[2]+']'+(sec[3]||'');}
-    else if(raw.trim()===''){d.classList.add('blank');d.textContent=' ';}
-    else if(TAB_RE.test(raw)){d.classList.add('tab');d.textContent=raw;}
-    else if(isChordLine(raw)){d.classList.add('chords');d.textContent=transposeChordLine(raw);}
-    else if(/^\s*\([^)]{3,}\)\s*$/.test(raw)){d.classList.add('note');d.textContent=raw;}
-    else d.textContent=raw;
-    sheet.appendChild(d);
-  }
+function chordShown(c){return isChordToken(c)?transposeChord(c,transpose):c;}
+function groupSegs(segs){
+  /* wrap unit = one word (chord rides on the first word under it); pieces of a word split by a mid-word chord stay glued */
+  const atoms=[];
+  segs.forEach(s=>{const toks=s.l.match(/\S+\s*|\s+/g)||[];if(!toks.length)atoms.push({c:s.c,l:''});else toks.forEach((t,k)=>atoms.push({c:k?'':s.c,l:t}));});
+  const groups=[];let g=null;
+  atoms.forEach((a,i)=>{const prev=atoms[i-1];
+    const joins=g&&prev&&prev.l!==''&&!/\s$/.test(prev.l)&&a.l!==''&&!/^\s/.test(a.l);
+    if(joins)g.push(a);else{g=[a];groups.push(g);}
+  });
+  return groups;
 }
+function mk(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
+function renderBlock(b){
+  const d=mk('div','sheet-line');
+  switch(b.type){
+    case 'blank':d.classList.add('blank');d.textContent=' ';break;
+    case 'section':d.classList.add('section');d.textContent=b.text;break;
+    case 'tab':d.classList.add('tab');d.textContent=b.text;break;
+    case 'note':d.classList.add('note');d.textContent=b.text;break;
+    case 'chords':d.classList.add('chords');d.textContent=transposeChordLine(expandTabs(b.text));break;
+    case 'pair':
+      d.classList.add('pair');
+      groupSegs(b.segs).forEach(g=>{const grp=mk('span','grp');g.forEach(s=>{const seg=mk('span','seg');seg.appendChild(mk('span',s.c?'ch':'ch e',s.c?chordShown(s.c):'\u00A0'));seg.appendChild(mk('span','ly',s.l||'\u00A0'));grp.appendChild(seg);});d.appendChild(grp);});
+      break;
+    default:d.textContent=b.text;
+  }
+  return d;
+}
+function renderBody(body){sheet.innerHTML='';parseSong(body).blocks.forEach(b=>sheet.appendChild(renderBlock(b)));}
 function renderList(){
   const q=search.value.trim().toLowerCase();songList.innerHTML='';
   songs.filter(s=>!q||`${s.title} ${s.artist} ${(s.tags||[]).join(' ')}`.toLowerCase().includes(q)).forEach(s=>{
@@ -123,17 +276,25 @@ function loadCurrent(){const s=current();if(!s){viewTitle.textContent='No song';
 function saveCurrent(){const s=current();if(!s)return;s.title=titleInput.value.trim()||'Untitled';s.artist=artistInput.value.trim();s.key=keyInput.value.trim();s.capo=capoInput.value.trim();s.tags=tagsInput.value.split(',').map(x=>x.trim()).filter(Boolean);s.body=bodyInput.value;persist();renderViewer();renderList();}
 function updateTransposeLabel(){$('#transposeLabel').textContent=`Transpose ${transpose>0?'+':''}${transpose}`;}
 
-function metadataFromFilename(name){
-  const base=name.replace(/\.txt$/i,'').trim(); if(/^lyrics_tmp(?:[\s_\-()0-9.]*)?$/i.test(base))return {title:'',artist:''};
-  const parts=base.split(/\s+-\s+/); if(parts.length===2)return {artist:parts[0].trim(),title:parts[1].trim()}; return {title:base,artist:''};
-}
+const NOT_TEXT_RE=/\.(?:pdf|docx?|rtf|png|jpe?g|gif|webp|heic|zip|json|mp3|wav|m4a|mp4|mov|html?|csv)$/i;
 async function queueTextFile(file,sourceLabel){
-  if(!file||!(/\.txt$/i.test(file.name)||file.type==='text/plain')){toast('That is not a TXT file.');return;}
-  const body=await file.text(); const meta=metadataFromFilename(file.name); importQueue.push({body,fileName:file.name,source:sourceLabel||file.name,title:meta.title,artist:meta.artist,key:firstChord(body),capo:'0'}); if(!pendingImport)showNextImport();
+  if(!file)return;
+  const looksText=!NOT_TEXT_RE.test(file.name)&&!/^(?:image|audio|video)\//.test(file.type)&&!/^application\/(?:pdf|zip|json|msword|vnd\.)/.test(file.type);
+  if(!looksText){toast('Skipped '+file.name+': not a text file.');return;}
+  const raw=await file.text();
+  if(raw.includes('\u0000')){toast('Skipped '+file.name+': not a text file.');return;}
+  const p=parseImport(raw,file.name);
+  importQueue.push({body:p.body,fileName:file.name,source:sourceLabel||file.name,title:p.title,artist:p.artist,key:p.key,capo:p.capo,info:p.info,warnings:p.warnings});
+  if(!pendingImport)showNextImport();
 }
 function showNextImport(){
   pendingImport=importQueue.shift()||null;if(!pendingImport)return;
-  $('#importFileLabel').textContent=pendingImport.fileName;$('#importTitle').value=pendingImport.title||'';$('#importArtist').value=pendingImport.artist||'';$('#importKey').value=pendingImport.key||'';$('#importCapo').value=pendingImport.capo||'0';$('#importModal').classList.remove('hidden');setTimeout(()=>($('#importTitle').value?$('#importArtist'):$('#importTitle')).focus(),40);
+  $('#importFileLabel').textContent=pendingImport.fileName;$('#importTitle').value=pendingImport.title||'';$('#importArtist').value=pendingImport.artist||'';$('#importKey').value=pendingImport.key||'';$('#importCapo').value=pendingImport.capo||'0';
+  const wb=$('#importWarn');wb.innerHTML='';
+  if(pendingImport.info)wb.appendChild(mk('div','info',pendingImport.info));
+  (pendingImport.warnings||[]).forEach(w=>wb.appendChild(mk('div','warn',w)));
+  wb.classList.toggle('hidden',!wb.children.length);
+  $('#importModal').classList.remove('hidden');setTimeout(()=>($('#importTitle').value?$('#importArtist'):$('#importTitle')).focus(),40);
 }
 function closeImport(){pendingImport=null;$('#importModal').classList.add('hidden');if(importQueue.length)showNextImport();}
 function confirmImport(){
@@ -154,7 +315,7 @@ function stopScroll(){if(scrollTimer){clearInterval(scrollTimer);scrollTimer=nul
 $('#txtInput').onchange=async e=>{const f=e.target.files?.[0];if(f)await queueTextFile(f,f.name);e.target.value='';};
 $('#cancelImport').onclick=closeImport;$('#confirmImport').onclick=confirmImport;$('#importModal').addEventListener('click',e=>{if(e.target===$('#importModal'))closeImport();});
 window.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#importModal').classList.contains('hidden'))closeImport();if((e.metaKey||e.ctrlKey)&&e.key==='s'){e.preventDefault();saveCurrent();toast('Saved.');}});
-let dragDepth=0;window.addEventListener('dragenter',e=>{e.preventDefault();dragDepth++;document.body.classList.add('dragging');});window.addEventListener('dragover',e=>e.preventDefault());window.addEventListener('dragleave',e=>{e.preventDefault();dragDepth=Math.max(0,dragDepth-1);if(!dragDepth)document.body.classList.remove('dragging');});window.addEventListener('drop',async e=>{e.preventDefault();dragDepth=0;document.body.classList.remove('dragging');const files=[...(e.dataTransfer?.files||[])];for(const f of files.filter(f=>/\.txt$/i.test(f.name)))await queueTextFile(f,f.name);});
+let dragDepth=0;window.addEventListener('dragenter',e=>{e.preventDefault();dragDepth++;document.body.classList.add('dragging');});window.addEventListener('dragover',e=>e.preventDefault());window.addEventListener('dragleave',e=>{e.preventDefault();dragDepth=Math.max(0,dragDepth-1);if(!dragDepth)document.body.classList.remove('dragging');});window.addEventListener('drop',async e=>{e.preventDefault();dragDepth=0;document.body.classList.remove('dragging');const files=[...(e.dataTransfer?.files||[])];for(const f of files)await queueTextFile(f,f.name);});
 
 $('#exportBtn').onclick=()=>{saveCurrent();const blob=new Blob([JSON.stringify({version:2,format:'plain-text',exportedAt:new Date().toISOString(),songs},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='tabbycat-songbook.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);};
 $('#jsonInput').onchange=async e=>{const file=e.target.files?.[0];if(!file)return;try{const data=JSON.parse(await file.text());const incoming=Array.isArray(data)?data:data.songs;if(!Array.isArray(incoming))throw new Error('No songs array found');songs=incoming.map(s=>({...s,id:s.id||makeId(),body:s.format==='plain'||data.version>=2?s.body:convertChordProToPlain(s.body||''),format:'plain'}));currentId=songs[0]?.id||null;persist();loadCurrent();toast('Tabbycat imported.');}catch(err){alert('Import failed: '+err.message);}finally{e.target.value='';}};
