@@ -198,7 +198,31 @@ function cleanStoredTitles(list){
   }catch(e){}
   return list;
 }
-let songs=cleanStoredTitles(installMomCoverPack(loadSongs())); let currentId=songs[0]?.id||null; let transpose=0; let scrollTimer=null; let songSize=21; let pendingImport=null; let watchHandle=null; let watchTimer=null; let importQueue=[]; let toastTimer=null;
+const HEADER_BACKUP_KEY='tabbycatSongsPreHeaderLiftV1';
+function liftStoredHeaders(list){
+  /* imported songs saved before header parsing: move Title/Artist/Key/Capo lines out of the body into the fields (backup first) */
+  try{
+    const todo=[];
+    list.forEach(s=>{
+      if(!(s.tags||[]).includes('imported')||!s.body)return;
+      const {meta,rest}=splitHeaders(s.body.split(/\r?\n/));
+      if(['title','artist','key','capo'].some(k=>meta[k]))todo.push({s,meta,rest});
+    });
+    if(!todo.length)return list;
+    if(!localStorage.getItem(HEADER_BACKUP_KEY))localStorage.setItem(HEADER_BACKUP_KEY,JSON.stringify(list));
+    todo.forEach(({s,meta,rest})=>{
+      const detected=firstChord(s.body);
+      if(meta.key&&(!s.key||s.key===detected))s.key=meta.key;
+      if(meta.artist&&!s.artist)s.artist=meta.artist;
+      const cn=(String(meta.capo||'').match(/\d+/)||[''])[0];
+      if(cn&&(!s.capo||s.capo==='0'))s.capo=cn;
+      s.body=rest.join('\n').replace(/^\n+/,'');
+    });
+    localStorage.setItem(STORAGE_KEY,JSON.stringify(list));
+  }catch(e){}
+  return list;
+}
+let songs=liftStoredHeaders(cleanStoredTitles(installMomCoverPack(loadSongs()))); let currentId=songs[0]?.id||null; let transpose=0; let scrollTimer=null; let songSize=21; let pendingImport=null; let watchHandle=null; let watchTimer=null; let importQueue=[]; let toastTimer=null;
 const songList=$('#songList'), search=$('#search'), titleInput=$('#titleInput'), artistInput=$('#artistInput'), keyInput=$('#keyInput'), capoInput=$('#capoInput'), tagsInput=$('#tagsInput'), bodyInput=$('#bodyInput'), viewTitle=$('#viewTitle'), viewMeta=$('#viewMeta'), sheet=$('#sheet'), sourceLine=$('#sourceLine');
 
 function loadSongs(){
