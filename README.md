@@ -55,7 +55,7 @@ The first desktop packaging pass deliberately preserves the existing song store 
 
 ## Live site
 
-tabbycat-one.vercel.app serves the files in this repository's root directly: `index.html`, `styles.css`, `web-polish.css`, `pack-bridge.js`, `main.js`, `watch.js`, `web-polish.js` and `link-import.js`. The earlier loader, which pulled one pinned commit from jsDelivr, is retired, so there is one version of Tabbycat: this branch.
+tabbycat-one.vercel.app serves the files in this repository's root directly: `index.html`, `styles.css`, `web-polish.css`, `pack-bridge.js`, `main.js`, `watch.js`, `web-polish.js` and `link-import.js`. The earlier loader, which pulled one pinned commit from jsDelivr, is retired, so there is one version of Tabbycat: this branch. `vercel.json` keeps it that way: `npm run build` is only for the desktop app, and running it for the website drops every script.
 
 ## Sharing songs by link
 
