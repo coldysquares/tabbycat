@@ -16,7 +16,7 @@
   .song-item{flex:auto;width:100%;min-height:54px}
   .backup{margin-top:4px}
 
-  .main{min-height:100dvh;padding-bottom:132px}
+  .main{min-height:100dvh;padding-bottom:calc(132px + env(safe-area-inset-bottom))}
   body.mobile-edit .topbar{display:none}
   body.mobile-edit .viewer{display:none}
   body.mobile-edit .editor{display:block;margin-top:0;border-width:0;padding:14px 12px 90px;min-height:calc(100dvh - 58px)}
@@ -30,7 +30,7 @@
   .mobile-nav button.active{background:var(--panel-2);color:var(--accent)}
   .mobile-nav button:active{background:var(--panel)}
 
-  .scrollbar{bottom:70px}
+  .scrollbar{bottom:calc(70px + env(safe-area-inset-bottom))}
   .toast{top:calc(10px + env(safe-area-inset-top));bottom:auto;left:12px;right:12px;text-align:center;transform:translateY(-8px)}
   body.mobile-edit .scrollbar,body.mobile-library-open .scrollbar{display:none}
 
@@ -40,7 +40,7 @@
   .stage .viewer{display:block!important}
   .stage .editor{display:none!important}
   .stage .topbar{display:flex}
-  .stage .scrollbar{display:flex;bottom:10px}
+  .stage .scrollbar{display:flex;bottom:calc(10px + env(safe-area-inset-bottom))}
 }
 
 @media(max-width:480px){
@@ -48,5 +48,10 @@
   body.mobile-library-open .brand-lockup small{display:none}
   .mobile-close{padding:0 10px;font-size:13px}
   body.mobile-edit .grid{grid-template-columns:1fr 1fr}
-  body.mobile-edit .field textarea{font-size:13px}
 }
+
+/* keep content clear of the notch and rounded corners when the phone is sideways */
+.app{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
+@media(min-width:761px){.scrollbar{bottom:calc(12px + env(safe-area-inset-bottom))}}
+/* iOS zooms the page when a field under 16px gets focus. Lines scroll sideways so chords stay over their words. */
+@media(pointer:coarse){.field textarea{font-size:16px;white-space:pre;overflow-x:auto}}

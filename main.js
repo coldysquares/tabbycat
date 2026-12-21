@@ -292,11 +292,11 @@ function renderBody(body){sheet.innerHTML='';parseSong(body).blocks.forEach(b=>s
 function renderList(){
   const q=search.value.trim().toLowerCase();songList.innerHTML='';
   songs.filter(s=>!q||`${s.title} ${s.artist} ${(s.tags||[]).join(' ')}`.toLowerCase().includes(q)).forEach(s=>{
-    const b=document.createElement('button');b.className='song-item'+(s.id===currentId?' active':'');b.innerHTML=`<strong>${esc(s.title||'Untitled')}</strong><span>${esc(s.artist||'')}${s.key?' · Key '+esc(s.key):''}</span>`;b.onclick=()=>{currentId=s.id;transpose=0;loadCurrent();};songList.appendChild(b);
+    const b=document.createElement('button');b.className='song-item'+(s.id===currentId?' active':'');b.innerHTML=`<strong>${esc(s.title||'Untitled')}</strong><span>${esc([s.artist,s.key&&'Key '+s.key].filter(Boolean).join(' · '))}</span>`;b.onclick=()=>{currentId=s.id;transpose=0;loadCurrent();};songList.appendChild(b);
   });
 }
 function renderViewer(){const s=current();if(!s)return;viewTitle.textContent=s.title||'Untitled';const meta=[];if(s.artist)meta.push(s.artist);if(s.key)meta.push(`Key ${transposeChord(s.key,transpose)}`);if(s.capo&&s.capo!=='0')meta.push(`Capo ${s.capo}`);if(s.tags?.length)meta.push(s.tags.join(' · '));viewMeta.textContent=meta.join('  •  ');renderBody(s.body||'');sourceLine.textContent=s.source?'Imported from '+s.source:'';}
-function loadCurrent(){const s=current();if(!s){viewTitle.textContent='No song';viewMeta.textContent='';sheet.innerHTML='<div style="color:var(--muted)">Import or create a song.</div>';return;}titleInput.value=s.title||'';artistInput.value=s.artist||'';keyInput.value=s.key||'';capoInput.value=s.capo||'';tagsInput.value=(s.tags||[]).join(', ');bodyInput.value=s.body||'';renderViewer();renderList();updateTransposeLabel();}
+function loadCurrent(){const s=current();if(!s){viewTitle.textContent='No song';viewMeta.textContent='';sheet.innerHTML='<div style="color:var(--muted)">Import or create a song.</div>';[titleInput,artistInput,keyInput,capoInput,tagsInput,bodyInput].forEach(el=>{el.value='';});sourceLine.textContent='';renderList();return;}titleInput.value=s.title||'';artistInput.value=s.artist||'';keyInput.value=s.key||'';capoInput.value=s.capo||'';tagsInput.value=(s.tags||[]).join(', ');bodyInput.value=s.body||'';renderViewer();renderList();updateTransposeLabel();}
 function saveCurrent(){const s=current();if(!s)return;s.title=titleInput.value.trim()||'Untitled';s.artist=artistInput.value.trim();s.key=keyInput.value.trim();s.capo=capoInput.value.trim();s.tags=tagsInput.value.split(',').map(x=>x.trim()).filter(Boolean);s.body=bodyInput.value;persist();renderViewer();renderList();}
 function updateTransposeLabel(){$('#transposeLabel').textContent=`Transpose ${transpose>0?'+':''}${transpose}`;}
 
@@ -329,12 +329,50 @@ $('#newSongBtn').onclick=()=>{const s={id:makeId(),title:'Untitled',artist:'',ke
 $('#saveBtn').onclick=()=>{saveCurrent();toast('Saved.');};
 $('#deleteBtn').onclick=()=>{const s=current();if(!s)return;if(!confirm(`Delete “${s.title}”?`))return;songs=songs.filter(x=>x.id!==s.id);currentId=songs[0]?.id||null;persist();loadCurrent();};
 search.oninput=renderList;
-let persistDelay; bodyInput.addEventListener('input',()=>{const s=current();if(s){s.body=bodyInput.value;renderViewer();clearTimeout(persistDelay);persistDelay=setTimeout(persist,350);}});
-[titleInput,artistInput,keyInput,capoInput,tagsInput].forEach(el=>el.addEventListener('input',()=>{const s=current();if(!s)return;s.title=titleInput.value;s.artist=artistInput.value;s.key=keyInput.value;s.capo=capoInput.value;s.tags=tagsInput.value.split(',').map(x=>x.trim()).filter(Boolean);renderViewer();renderList();clearTimeout(persistDelay);persistDelay=setTimeout(persist,350);}));
+let persistDelay=null;
+function queuePersist(){clearTimeout(persistDelay);persistDelay=setTimeout(flushPersist,350);}
+function flushPersist(){if(persistDelay===null)return;clearTimeout(persistDelay);persistDelay=null;persist();}
+/* Several Tabbycat tabs can be open (the Shortcut opens links in new ones). Pick up songs saved by another tab,
+   and only write on the way out when this tab has unsaved typing, so an old tab cannot overwrite newer songs. */
+function syncFromStorage(){
+  if(persistDelay!==null)return;
+  let raw,next;try{raw=localStorage.getItem(STORAGE_KEY);next=JSON.parse(raw||'null');}catch(e){return;}
+  if(!Array.isArray(next)||raw===JSON.stringify(songs))return;
+  songs=next;if(!current()){currentId=songs[0]?.id||null;transpose=0;}loadCurrent();
+}
+window.addEventListener('storage',e=>{if(e.key===STORAGE_KEY)syncFromStorage();});
+window.addEventListener('pageshow',syncFromStorage);
+document.addEventListener('visibilitychange',()=>document.hidden?flushPersist():syncFromStorage());
+window.addEventListener('pagehide',flushPersist);window.addEventListener('beforeunload',flushPersist);
+bodyInput.addEventListener('input',()=>{const s=current();if(s){s.body=bodyInput.value;renderViewer();queuePersist();}});
+[titleInput,artistInput,keyInput,capoInput,tagsInput].forEach(el=>el.addEventListener('input',()=>{const s=current();if(!s)return;s.title=titleInput.value;s.artist=artistInput.value;s.key=keyInput.value;s.capo=capoInput.value;s.tags=tagsInput.value.split(',').map(x=>x.trim()).filter(Boolean);renderViewer();renderList();queuePersist();}));
 $('#transposeDown').onclick=()=>{transpose--;renderViewer();updateTransposeLabel();};$('#transposeUp').onclick=()=>{transpose++;renderViewer();updateTransposeLabel();};$('#resetTranspose').onclick=()=>{transpose=0;renderViewer();updateTransposeLabel();};
-$('#stageBtn').onclick=()=>{document.body.classList.toggle('stage');$('#stageBtn').textContent=document.body.classList.contains('stage')?'Exit stage':'Stage mode';window.scrollTo({top:0,behavior:'smooth'});};
+$('#stageBtn').onclick=()=>{document.body.classList.toggle('stage');$('#stageBtn').textContent=document.body.classList.contains('stage')?'Exit stage':'Stage';window.scrollTo({top:0,behavior:'smooth'});};
 $('#smallerBtn').onclick=()=>{songSize=Math.max(13,songSize-1);document.documentElement.style.setProperty('--song-size',songSize+'px');};$('#largerBtn').onclick=()=>{songSize=Math.min(38,songSize+1);document.documentElement.style.setProperty('--song-size',songSize+'px');};
-function stopScroll(){if(scrollTimer){clearInterval(scrollTimer);scrollTimer=null;}$('#scrollToggle').textContent='▶ Scroll';}function startScroll(){stopScroll();$('#scrollToggle').textContent='⏸ Pause';const px=Number($('#speedRange').value);scrollTimer=setInterval(()=>window.scrollBy(0,Math.max(.4,px/20)),50);}$('#scrollToggle').onclick=()=>scrollTimer?stopScroll():startScroll();$('#speedRange').oninput=()=>{$('#speedLabel').textContent=$('#speedRange').value+' px/s';if(scrollTimer)startScroll();};$('#scrollTopBtn').onclick=()=>{stopScroll();window.scrollTo({top:0,behavior:'smooth'});};
+/* Auto-scroll keeps its own fractional position: Safari rounds scroll offsets to whole pixels, so small
+   scrollBy() steps never move the page there. Touch and momentum win; scrolling resumes from wherever they leave off. */
+let scrollTouching=false;
+['touchstart','touchend','touchcancel'].forEach(t=>window.addEventListener(t,e=>{scrollTouching=e.touches.length>0;},{passive:true}));
+function stopScroll(){if(scrollTimer){cancelAnimationFrame(scrollTimer);scrollTimer=null;}$('#scrollToggle').textContent='▶ Scroll';}
+function startScroll(){
+  stopScroll();$('#scrollToggle').textContent='⏸ Pause';
+  let pos=window.scrollY,seen=pos,last=performance.now();
+  const step=now=>{
+    const dt=Math.max(0,Math.min(100,now-last))/1000,cur=window.scrollY;last=now;
+    if(scrollTouching||Math.abs(cur-seen)>1.5){pos=seen=cur;}
+    else{
+      pos+=Number($('#speedRange').value)*dt;
+      if(Math.floor(pos)>cur)window.scrollTo(0,Math.floor(pos));
+      seen=window.scrollY;
+      if(seen+window.innerHeight>=document.documentElement.scrollHeight-1){stopScroll();return;}
+    }
+    scrollTimer=requestAnimationFrame(step);
+  };
+  scrollTimer=requestAnimationFrame(step);
+}
+$('#scrollToggle').onclick=()=>scrollTimer?stopScroll():startScroll();
+$('#speedRange').oninput=()=>{$('#speedLabel').textContent=$('#speedRange').value+' px/s';};
+$('#scrollTopBtn').onclick=()=>{stopScroll();window.scrollTo({top:0,behavior:'smooth'});};
 
 $('#txtInput').onchange=async e=>{const f=e.target.files?.[0];if(f)await queueTextFile(f,f.name);e.target.value='';};
 $('#cancelImport').onclick=closeImport;$('#confirmImport').onclick=confirmImport;$('#importModal').addEventListener('click',e=>{if(e.target===$('#importModal'))closeImport();});

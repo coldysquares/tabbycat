@@ -10,7 +10,7 @@
   }
   function writePrefs(extra={}){
     const prev=readPrefs();
-    const next={...prev,currentId,songSize,speed:Number(speedRange?.value||prev.speed||4),...extra};
+    const next={...prev,currentId,songSize,scrollSpeed:Number(speedRange?.value||prev.scrollSpeed||10),...extra};
     try{localStorage.setItem(UI_KEY,JSON.stringify(next));}catch(e){}
   }
 
@@ -46,6 +46,7 @@
   }
   function showLibrary(){
     if(!mobileQuery.matches){search?.focus();return;}
+    stopScroll();
     document.body.classList.add('mobile-library-open');
     updateNav('songs');
     setTimeout(()=>search?.focus(),30);
@@ -56,6 +57,7 @@
     window.scrollTo({top:0,behavior:'smooth'});
   }
   function showEdit(){
+    stopScroll();
     document.body.classList.add('mobile-edit');
     document.body.classList.remove('mobile-library-open');
     updateNav('edit');
@@ -75,8 +77,9 @@
   }else if(mobileQuery.matches){
     songSize=18;
   }
-  if(speedRange&&Number.isFinite(Number(prefs.speed))){
-    speedRange.value=String(Math.max(1,Math.min(14,Number(prefs.speed))));
+  /* scrollSpeed replaces the old "speed" pref, whose numbers did not match how fast the page really moved */
+  if(speedRange&&Number.isFinite(Number(prefs.scrollSpeed))){
+    speedRange.value=String(Math.max(1,Math.min(40,Number(prefs.scrollSpeed))));
     $('#speedLabel').textContent=speedRange.value+' px/s';
   }
   loadCurrent();

@@ -21,4 +21,4 @@ if (window.__TAURI_INTERNALS__) {
   (async()=>{if(!('showDirectoryPicker'in window)){$('#watchState').textContent='Folder watch unavailable here; Import TXT/drop still works.';return;}try{const h=await idbGet('watchFolder');if(h){watchHandle=h;const p=await h.queryPermission({mode:'read'});if(p==='granted')await startWatch(h,false);else $('#watchState').textContent='Saved folder found. Click Watch folder to reconnect.';}}catch(e){}})();
 }
 
-window.addEventListener('beforeunload',persist);loadCurrent();
+loadCurrent();
