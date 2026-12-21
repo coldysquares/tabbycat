@@ -1,9 +1,9 @@
 /* Chart import by link: https://tabbycat-one.vercel.app/#import=<URL-encoded chart text>
-   Sent by the SHAZAM2CHORDS iOS Shortcut. Loads last: it uses main.js (songs, parseImport,
+   Sent by the S2C iOS Shortcut (first called SHAZAM2CHORDS). Loads last: it uses main.js (songs, parseImport,
    persist, loadCurrent, the import dialog) and the mobile Play button from web-polish.js. */
 (()=>{
   const PREFIX='#import=';
-  const SOURCE='SHAZAM2CHORDS';
+  const SOURCE='S2C';
   const HEADER_KEYS_RE=/^\s*(title|artist|key|capo|tuning)\s*:/i;
   const norm=s=>String(s||'').normalize('NFKC').replace(/[\u2018\u2019]/g,"'").replace(/\s+/g,' ').trim().toLowerCase();
   const songKey=(title,artist)=>norm(artist)+'::'+norm(title);
@@ -47,7 +47,7 @@
       const untouched=old.linkBody!==undefined&&old.linkBody===old.body;
       if(!untouched&&!confirm(`You already have your own version of “${old.title}”. Replace it with the new chart?`)){show(old);toast('Kept your version.');return;}
     }
-    const before=songs, next=old?{...old,...fields}:{id:makeId(),tags:['imported','shazam'],...fields};
+    const before=songs, next=old?{...old,...fields}:{id:makeId(),tags:['imported','s2c'],...fields};
     songs=old?songs.map(s=>s===old?next:s):[next,...songs];
     try{persist();}
     catch(e){songs=before;toast('Could not save: browser storage is full.');return;}
@@ -65,6 +65,14 @@
     try{text=decodeURIComponent(encoded);}
     catch(e){toast('That chart link is damaged. Nothing was imported.');return;}
     saveAndOpen(text);
+  }
+
+  /* songs saved under the Shortcut's first name */
+  const renamed=songs.filter(s=>s.source==='SHAZAM2CHORDS');
+  if(renamed.length){
+    renamed.forEach(s=>{s.source=SOURCE;s.tags=(s.tags||[]).map(t=>t==='shazam'?'s2c':t);});
+    try{persist();}catch(e){}
+    loadCurrent();
   }
 
   checkLink();

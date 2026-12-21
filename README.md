@@ -63,4 +63,4 @@ A link ending in `#tbpack=` followed by base64url JSON (`{"id": "...", "songs": 
 
 ## Importing one chart by link
 
-`https://tabbycat-one.vercel.app/#import=<URL-encoded chart text>` saves a plain-text chart and opens it. The SHAZAM2CHORDS iOS Shortcut uses this. The same title and artist updates the existing song; if that song was edited by hand, Tabbycat asks first. Text without a `Title:` line or any chords goes to the import dialog instead of being saved.
+`https://tabbycat-one.vercel.app/#import=<URL-encoded chart text>` saves a plain-text chart and opens it. The S2C iOS Shortcut uses this. The same title and artist updates the existing song; if that song was edited by hand, Tabbycat asks first. Text without a `Title:` line or any chords goes to the import dialog instead of being saved.
