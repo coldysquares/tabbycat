@@ -54,14 +54,14 @@
   function showPlay(){
     document.body.classList.remove('mobile-edit','mobile-library-open');
     updateNav('play');
-    window.scrollTo({top:0,behavior:'smooth'});
+    scroller().scrollTo({top:0,behavior:'smooth'});
   }
   function showEdit(){
     stopScroll();
     document.body.classList.add('mobile-edit');
     document.body.classList.remove('mobile-library-open');
     updateNav('edit');
-    window.scrollTo({top:0,behavior:'smooth'});
+    scroller().scrollTo({top:0,behavior:'smooth'});
   }
 
   songsBtn?.addEventListener('click',()=>document.body.classList.contains('mobile-library-open')?closeLibraryPane():showLibrary());
@@ -130,6 +130,9 @@
       if(document.body.classList.contains('stage')&&$('#importModal')?.classList.contains('hidden'))stageBtn?.click();
     }
   });
+
+  /* small phones hide Reset; tapping the number does the same job */
+  $('#transposeLabel')?.addEventListener('click',()=>$('#resetTranspose')?.click());
 
   function handleViewport(){
     if(!mobileQuery.matches){

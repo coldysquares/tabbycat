@@ -147,7 +147,7 @@ function parseImport(raw,fileName){
   };
 }
 // ==PARSER-END==
-const defaultSongs=[{id:makeId(),title:'Morning Test',artist:'',key:'C',capo:'0',tags:['demo'],source:'',body:'[Verse 1]\nC              G\nPlain text stays plain text\nAm             F\nChords live above the words\n\n[Chorus]\nC       G       F\nStage mode, scroll, and play'}];
+const defaultSongs=[{id:makeId(),title:'Example song',artist:'',key:'C',capo:'0',tags:['demo'],source:'',body:'[Verse 1]\nC              G\nPlain text stays plain text\nAm             F\nChords live above the words\n\n[Chorus]\nC       G       F\nStage mode, scroll, and play'}];
 
 function momCoverSongs(){
   const source='Tabbycat Mom Covers pack';
@@ -350,24 +350,26 @@ window.addEventListener('pagehide',flushPersist);window.addEventListener('before
 bodyInput.addEventListener('input',()=>{const s=current();if(s){s.body=bodyInput.value;renderViewer();queuePersist();}});
 [titleInput,artistInput,keyInput,capoInput,tagsInput].forEach(el=>el.addEventListener('input',()=>{const s=current();if(!s)return;s.title=titleInput.value;s.artist=artistInput.value;s.key=keyInput.value;s.capo=capoInput.value;s.tags=tagsInput.value.split(',').map(x=>x.trim()).filter(Boolean);renderViewer();renderList();queuePersist();}));
 $('#transposeDown').onclick=()=>{transpose--;renderViewer();updateTransposeLabel();};$('#transposeUp').onclick=()=>{transpose++;renderViewer();updateTransposeLabel();};$('#resetTranspose').onclick=()=>{transpose=0;renderViewer();updateTransposeLabel();};
-$('#stageBtn').onclick=()=>{document.body.classList.toggle('stage');$('#stageBtn').textContent=document.body.classList.contains('stage')?'Exit stage':'Stage';window.scrollTo({top:0,behavior:'smooth'});};
+$('#stageBtn').onclick=()=>{document.body.classList.toggle('stage');$('#stageBtn').textContent=document.body.classList.contains('stage')?'Exit stage':'Stage';scroller().scrollTo({top:0,behavior:'smooth'});};
 $('#smallerBtn').onclick=()=>{songSize=Math.max(13,songSize-1);document.documentElement.style.setProperty('--song-size',songSize+'px');};$('#largerBtn').onclick=()=>{songSize=Math.min(38,songSize+1);document.documentElement.style.setProperty('--song-size',songSize+'px');};
 /* Auto-scroll keeps its own fractional position: Safari rounds scroll offsets to whole pixels, so small
    scrollBy() steps never move the page there. Touch and momentum win; scrolling resumes from wherever they leave off. */
 let scrollTouching=false;
 ['touchstart','touchend','touchcancel'].forEach(t=>window.addEventListener(t,e=>{scrollTouching=e.touches.length>0;},{passive:true}));
+/* Phones scroll inside .main so Safari's bars never resize the page; wider screens scroll the window. */
+function scroller(){return window.matchMedia('(max-width:760px)').matches?$('.main'):document.scrollingElement;}
 function stopScroll(){if(scrollTimer){cancelAnimationFrame(scrollTimer);scrollTimer=null;}$('#scrollToggle').textContent='▶ Scroll';}
 function startScroll(){
   stopScroll();$('#scrollToggle').textContent='⏸ Pause';
-  let pos=window.scrollY,seen=pos,last=performance.now();
+  const el=scroller();let pos=el.scrollTop,seen=pos,last=performance.now();
   const step=now=>{
-    const dt=Math.max(0,Math.min(100,now-last))/1000,cur=window.scrollY;last=now;
+    const dt=Math.max(0,Math.min(100,now-last))/1000,cur=el.scrollTop;last=now;
     if(scrollTouching||Math.abs(cur-seen)>1.5){pos=seen=cur;}
     else{
       pos+=Number($('#speedRange').value)*dt;
-      if(Math.floor(pos)>cur)window.scrollTo(0,Math.floor(pos));
-      seen=window.scrollY;
-      if(seen+window.innerHeight>=document.documentElement.scrollHeight-1){stopScroll();return;}
+      if(Math.floor(pos)>cur)el.scrollTop=Math.floor(pos);
+      seen=el.scrollTop;
+      if(seen+el.clientHeight>=el.scrollHeight-1){stopScroll();return;}
     }
     scrollTimer=requestAnimationFrame(step);
   };
@@ -375,7 +377,7 @@ function startScroll(){
 }
 $('#scrollToggle').onclick=()=>scrollTimer?stopScroll():startScroll();
 $('#speedRange').oninput=()=>{$('#speedLabel').textContent=$('#speedRange').value+' px/s';};
-$('#scrollTopBtn').onclick=()=>{stopScroll();window.scrollTo({top:0,behavior:'smooth'});};
+$('#scrollTopBtn').onclick=()=>{stopScroll();scroller().scrollTo({top:0,behavior:'smooth'});};
 
 $('#txtInput').onchange=async e=>{const f=e.target.files?.[0];if(f)await queueTextFile(f,f.name);e.target.value='';};
 $('#cancelImport').onclick=closeImport;$('#confirmImport').onclick=confirmImport;$('#importModal').addEventListener('click',e=>{if(e.target===$('#importModal'))closeImport();});

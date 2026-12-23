@@ -92,3 +92,37 @@ body.hear-open{overflow:hidden}
 .guess button{appearance:none;border:1px solid var(--grid);border-radius:9px;background:var(--panel-2);color:var(--text);padding:7px 11px;font-size:13px;font-weight:650}
 .stage .guess{display:none}
 @media(prefers-reduced-motion:reduce){.hear-sheet.live .hear-cat i,.hear-sheet.live .eyes{animation:none}}
+
+/* Phone app shell: only the song scrolls, so the bottom controls stay put. */
+@media(max-width:760px){
+  html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+  body{padding-bottom:0}
+  .app{height:calc(100dvh - 58px - env(safe-area-inset-bottom));min-height:0;overflow:hidden}
+  .main{height:100%;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-bottom:72px}
+  body.mobile-edit .main{padding-bottom:0}
+  .scrollbar{left:0;right:0;max-width:none;bottom:calc(58px + env(safe-area-inset-bottom));border-width:1px 0 0;border-radius:0;box-shadow:none;background:var(--void);padding:8px 12px}
+  .stage .app{height:100dvh}
+  .stage .scrollbar{bottom:0;padding-bottom:calc(8px + env(safe-area-inset-bottom))}
+}
+/* one tidy row of view and transpose buttons */
+@media(max-width:480px){
+  .topbar{flex-direction:row;align-items:center;gap:6px}
+  .topbar-right{width:auto}
+  .control-cluster{gap:4px;flex-wrap:nowrap}
+  .topbar .btn{padding:0 9px}
+  .topbar .btn.square{min-width:36px;padding:0 6px}
+  .topbar .reset-btn{display:none}
+  .pill{min-width:36px;padding:9px 6px;cursor:pointer}
+}
+
+/* First load */
+.start{margin:0 24px;padding:20px 0 0}
+.start h3{margin:0 0 6px;font-size:22px;line-height:1.15;letter-spacing:-.02em}
+.start p{margin:0 0 14px;color:var(--muted);font-size:14px;line-height:1.45}
+.start-actions{display:flex;flex-wrap:wrap;gap:8px}
+.start-actions .btn{min-height:44px;font-size:14px}
+.start-example{margin-top:18px;padding-top:10px;border-top:1px solid var(--grid);font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.start:not(.hidden) ~ .song-head .eyebrow,.stage .start{display:none}
+@media(max-width:760px){.start{margin:0 15px}}
+.start-brand{display:none;margin-bottom:8px;font-size:11px;font-weight:800;letter-spacing:.2em;text-transform:uppercase;color:var(--accent)}
+@media(max-width:760px){.start-brand{display:block}}
